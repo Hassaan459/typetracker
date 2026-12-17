@@ -419,3 +419,26 @@ test("settings account / import / data cards: LCD read-outs, no stray text", asy
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(card.locator('.acctlcd .cell[data-key="state"] .val')).toHaveText("LOCAL ONLY");
 });
+
+test("wrong letters stand out in every theme", async ({ page }) => {
+  await openApp(page, {}, { seed: false });
+  for (const theme of ["Graphite", "Sakura", "Aluminium", "Navy"]) {
+    await page.evaluate((t) => {
+      const a = window.__app;
+      a.prefs.theme = t;
+      a.prefs.accent = { Graphite: "#ff8a1f", Sakura: "#e8706a", Aluminium: "#b5853a", Navy: "#ff8a1f" }[t];
+      a.prefs.save(); a.applyTheme();
+      a.pages.test.reset();
+    }, theme);
+    await page.locator("canvas.typing").click();
+    const w = await page.evaluate(() => window.__app.pages.test.words.slice(0, 4));
+    const wrong = (s) => s.replace(/./g, (c, i) => (i === 1 ? (c === "x" ? "q" : "x") : c));
+    await page.keyboard.type(w[0]); await page.keyboard.press("Space");             // right
+    await page.keyboard.type(wrong(w[1])); await page.keyboard.press("Space");      // one wrong letter
+    await page.keyboard.type(`${w[2]}zz`); await page.keyboard.press("Space");      // extra letters
+    await page.keyboard.type(wrong(w[3]).slice(0, 3));                              // wrong letter, still typing
+    await page.waitForTimeout(150);
+    await page.locator("canvas.typing").screenshot({ path: `${SHOTS}/web-${theme.toLowerCase()}-mistakes.png` });
+    await page.keyboard.press("Escape");
+  }
+});

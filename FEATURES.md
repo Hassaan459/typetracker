@@ -50,7 +50,7 @@ brief, the Python wins. Each item names where it comes from in the Python.
 - [x] Case note under the row: quotes-with-numbers disclaimer, drill note, trouble-words fallback note (`refresh_note`, `quote_note`)
 - [x] LCD strip: time (m:ss countdown), wpm (hidden when live WPM is off), acc (`lcd`, `clock_text`)
 - [x] Paper panel, 3 visible lines, Courier Prime at the chosen size, line height = font height × 1.6, padding 28/22 (`TypingArea`)
-  - [x] Typed correct letters in the accent (made readable at 3:1 on paper), wrong letters red, extra letters show what you typed, skipped letters faded red (`paintEvent`)
+  - [x] Typed correct letters in the accent (made readable at 3:1 on paper), wrong letters red **(web: also bold on a red-tinted box, so they stand out from the accent in every theme; asked for by the user)**, extra letters show what you typed, skipped letters faded red (`paintEvent`)
   - [x] Current word: typed letters + rest in a lighter muted (mix DIM→TEXT 45%); upcoming words muted
   - [x] A finished wrong word gets one red underline (alpha 170)
   - [x] Caret: thin accent bar 2.6px wide, glides (exp smoothing τ=55 ms); fades in when it jumps lines (`_step`)

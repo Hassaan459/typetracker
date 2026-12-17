@@ -276,6 +276,24 @@ export class TypingArea {
     const bad = C.BAD, dim = C.DIM;
     const errDy = Math.max(2.5, fm.desc * 0.5);
     const typedC = readable(this.accent, C.PANEL, C.TEXT, 3.0);
+    // wrong letters must not depend on telling the accent from red: a tinted box behind
+    // each one and a strong, bold red letter (web-only change; the desktop app only recolours)
+    const boxBg = mix(C.PANEL, C.BAD, C.IS_LIGHT ? 0.20 : 0.40);
+    const badC = readable(C.BAD, boxBg, C.TEXT, 4.5);
+    const boldFont = this._font().replace(/^400 /, "700 ");
+    const normFont = this._font();
+    const drawBad = (ch, x, base) => {
+      const w = ctx.measureText(ch).width;
+      const a = ctx.globalAlpha;
+      ctx.fillStyle = boxBg;
+      rrect(ctx, x - 1.5, base - this.px * 0.80, w + 3, this.px * 1.04, Math.max(2, this.px * 0.12));
+      ctx.fill();
+      ctx.font = boldFont;
+      ctx.fillStyle = badC;
+      ctx.globalAlpha = a;
+      ctx.fillText(ch, x + (w - ctx.measureText(ch).width) / 2, base);
+      ctx.font = normFont;
+    };
     const light = mix(C.DIM, C.TEXT, 0.45);
     const first = Math.max(0, Math.floor(this.sy / this.lh));
     for (let ln = first; ln < Math.min(this.lines.length, first + 5); ln++) {
@@ -296,8 +314,9 @@ export class TypingArea {
             if (j < typed.length) {
               const ok = j < word.length && word[j] === typed[j];
               if (j >= word.length) ch = typed[j];
-              ctx.fillStyle = ok ? typedC : bad;
               ctx.globalAlpha = (sy < 0 ? Math.max(0, 1 + sy / this.lh) : 1);
+              if (!ok) { drawBad(ch, x0 + a[j], base); continue; }
+              ctx.fillStyle = typedC;
             } else {
               ctx.fillStyle = bad;                        // letters you skipped
               ctx.globalAlpha = (sy < 0 ? Math.max(0, 1 + sy / this.lh) : 1) * (120 / 255);
@@ -314,7 +333,8 @@ export class TypingArea {
             if (j < this.cur.length) {
               const ok = j < word.length && word[j] === this.cur[j];
               if (j >= word.length) ch = this.cur[j];
-              ctx.fillStyle = ok ? typedC : bad;
+              if (!ok) { drawBad(ch, x0 + sa[j], base); continue; }
+              ctx.fillStyle = typedC;
             } else {
               ctx.fillStyle = light;
             }
