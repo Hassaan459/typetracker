@@ -408,6 +408,7 @@ export class SettingsPage {
       kids.push(h("div.cardtitle", "Cloud sync is not set up for this copy of the app, so your tests stay in this browser only."));
     } else if (!s.user) {
       const email = h("input.field", { type: "email", placeholder: "you@example.com", "aria-label": "Email address", autocomplete: "email" });
+      this.emailInput = email;
       const send = key("Email me a sign-in link", "", async () => {
         send.disabled = true;
         msg.textContent = "Sending...";
@@ -427,6 +428,7 @@ export class SettingsPage {
         try { await this.app.cloud.signInGithub(); } catch (e) { msg.textContent = this.app.cloud.explain(e); }
       });
       const msg = h("div.cardtitle");
+      this.accountMsg = msg;
       kids.push(h("div.cardtitle", "Sign in to keep your tests in the cloud and use them on any computer. Without an account, everything stays in this browser."),
         h("div.formrow", email, send), h("div.btnrow", google, github), msg);
       if (s.pendingLink) kids.push(h("div.cardtitle", "Finishing sign-in..."));
@@ -441,6 +443,20 @@ export class SettingsPage {
         h("div.btnrow", key("Sync now", "", () => this.app.cloud.syncNow()), key("Sign out", "", () => this.app.cloud.signOut())));
     }
     this.account.replaceChildren(...kids);
+  }
+
+  focusAccount() {
+    this.account.scrollIntoView({ block: "center" });
+  }
+
+  focusEmail() {
+    this.focusAccount();
+    this.emailInput?.focus();
+  }
+
+  accountNote(text) {
+    this.focusAccount();
+    if (this.accountMsg?.isConnected) this.accountMsg.textContent = text;
   }
 
   // ------------------------------------------------------------ import / export

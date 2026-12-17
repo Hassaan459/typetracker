@@ -371,6 +371,9 @@ code { font-family: var(--paper-font); font-size: 14px; color: var(--ink); }
 .syncled { width: 9px; height: 9px; border-radius: 50%; flex: none; background: var(--muted); }
 .syncled.ok { background: #7ee081; }
 .syncled.busy { background: var(--accent); }
+.syncled.err { background: var(--bad); }
+.acctkey { margin-left: 10px; }
+.acctkey .acctname { max-width: 11ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .err { color: var(--bad); }
 
 /* ---------------------------------------------------------------- Tippo */

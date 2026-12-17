@@ -4,7 +4,7 @@ import { C, BUNDLED_UI_FONT, BUNDLED_TYPE_FONT, BUNDLED_LCD_FONT, todayIso, stre
 import { Prefs } from "./prefs.js";
 import { applyTheme } from "./theme.js";
 import { Store } from "./store.js";
-import { h } from "./ui.js";
+import { h, openMenu } from "./ui.js";
 import { TestPage } from "./pages/test.js";
 import { HistoryPage } from "./pages/history.js";
 import { StatsPage } from "./pages/stats.js";
@@ -15,6 +15,7 @@ import { Mascot } from "./mascot.js";
 
 // nav_pixmap(): every icon drawn centred on (9, 9) in a 16 px box, 1.6 px round pen
 const ICONS = {
+  account: '<circle cx="8" cy="5.3" r="2.8"/><path d="M2.6 14.4c.7-2.9 2.9-4.4 5.4-4.4s4.7 1.5 5.4 4.4"/>',
   test: '<rect x="1.5" y="4" width="13" height="8" rx="2.5"/><path d="M5 7.8h0M9 7.8h0M13 7.8h0M6 11.5h6"/>',
   history: '<circle cx="9" cy="9" r="7"/><path d="M9 9V5M9 9l3 1.6"/>',
   stats: '<path stroke-width="2.5" d="M4 14V9.5M9 14V4M14 14V7"/>',
@@ -82,6 +83,18 @@ class App {
       this.navBtns[pageOf[kind]] = b;
       nav.append(b);
     }
+    // account key (web only): "Sign in" with a menu, or your name + a sync light once signed in
+    this.acctLed = h("span.syncled");
+    this.acctLbl = h("span.acctname", "Sign in");
+    this.acctBtn = h("button.key.navkey.acctkey", { type: "button", tabindex: "-1", "aria-haspopup": "menu" },
+      h("span.navicon", { html: `<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${ICONS.account}</svg>` }),
+      this.acctLbl, this.acctLed);
+    this.acctBtn.addEventListener("mousedown", (e) => e.preventDefault());
+    this.acctBtn.addEventListener("click", () => this.accountMenu());
+    this.acctBtn.hidden = this.cloud.status().mode !== "on";
+    nav.append(this.acctBtn);
+    this.cloud.onStatus(() => this.updateAccountBtn());
+    this.updateAccountBtn();
     this.topbar = h("header.topbar", h("div.bar", this.logo, h("div.grow"), nav));
     this.pages = {
       test: new TestPage(this),
@@ -95,6 +108,43 @@ class App {
     document.getElementById("app").replaceChildren(h("div.shell", this.topbar, this.main));
     window.addEventListener("keydown", (e) => this.pages[this.page].onKey?.(e));
     this.applyFont();
+  }
+
+  updateAccountBtn() {
+    const s = this.cloud.status();
+    const u = s.user;
+    const name = u ? (u.displayName?.split(" ")[0] || u.email?.split("@")[0] || "Account") : "Sign in";
+    this.acctLbl.textContent = name;
+    this.acctBtn.title = u ? `Signed in as ${u.email || u.displayName || "your account"}` : "Sign in to sync your tests";
+    this.acctLed.hidden = !u;
+    this.acctLed.className = `syncled ${!s.online ? "off" : s.pending ? "busy" : s.error ? "err" : "ok"}`;
+  }
+
+  accountMenu() {
+    const cloud = this.cloud, s = cloud.status();
+    const tryIt = (fn) => async () => {
+      try { await fn(); } catch (e) {
+        if (["auth/popup-closed-by-user", "auth/cancelled-popup-request"].includes(e?.code)) return;
+        this.setPage("settings");
+        this.pages.settings.accountNote(cloud.explain(e));
+      }
+    };
+    if (!s.user) {
+      openMenu(this.acctBtn, [
+        { label: "Sign in with Google", onClick: tryIt(() => cloud.signInGoogle()) },
+        { label: "Sign in with GitHub", onClick: tryIt(() => cloud.signInGithub()) },
+        { label: "Email me a sign-in link...", onClick: () => { this.setPage("settings"); this.pages.settings.focusEmail(); } },
+      ]);
+      return;
+    }
+    const state = !s.online ? `Offline · ${s.pending} waiting` : s.pending ? `Syncing ${s.pending}...` : s.error ? "Sync problem" : "All synced";
+    openMenu(this.acctBtn, [
+      { label: s.user.email || s.user.displayName || "Signed in", disabled: true },
+      { label: state, disabled: true },
+      { label: "Sync now", disabled: !s.online, onClick: () => cloud.syncNow() },
+      { label: "Account settings", onClick: () => { this.setPage("settings"); this.pages.settings.focusAccount(); } },
+      { label: "Sign out", onClick: tryIt(() => cloud.signOut()) },
+    ]);
   }
 
   setPage(name) {

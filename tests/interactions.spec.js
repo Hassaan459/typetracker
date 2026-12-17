@@ -325,3 +325,53 @@ test("GitHub sign-in (emulator popup)", async ({ page }) => {
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("button", { name: "Sign in with GitHub" })).toBeVisible();
 });
+
+test("account key in the top bar: sign in, synced light, sign out; fits at 900px", async ({ page }) => {
+  await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/accounts`, { method: "DELETE" });
+  await openApp(page, {}, { seed: false });
+  const acct = page.locator(".acctkey");
+  await expect(acct).toHaveText(/Sign in/);
+  for (const w of [900, 1400]) {
+    await page.setViewportSize({ width: w, height: 860 });
+    const fit = await page.evaluate(() => {
+      const keys = [...document.querySelectorAll(".topbar .navkey")].map((e) => e.getBoundingClientRect());
+      const logo = document.querySelector(".logo").getBoundingClientRect();
+      return { overflow: document.documentElement.scrollWidth - innerWidth, oneRow: new Set(keys.map((r) => Math.round(r.top))).size, gap: keys[0].left - logo.right };
+    });
+    expect(fit.overflow, `no sideways scroll at ${w}`).toBeLessThanOrEqual(0);
+    expect(fit.oneRow, `one row at ${w}`).toBe(1);
+    expect(fit.gap, `logo clear of the keys at ${w}`).toBeGreaterThan(8);
+    await page.screenshot({ path: `${SHOTS}/web-graphite-topbar-signedout-${w}.png`, clip: { x: 0, y: 0, width: w, height: 80 } });
+  }
+  // the menu: Google, GitHub, email link
+  await acct.click();
+  await expect(page.locator(".menu .menuitem")).toHaveText(["Sign in with Google", "Sign in with GitHub", "Email me a sign-in link..."]);
+  await page.screenshot({ path: `${SHOTS}/web-graphite-account-menu.png`, clip: { x: 500, y: 0, width: 900, height: 220 } });
+  // email link → Settings with the email box focused
+  await page.locator(".menu .menuitem", { hasText: "Email me" }).click();
+  await expect(page.locator('section[data-page="settings"]')).toBeVisible();
+  await expect(page.getByLabel("Email address")).toBeFocused();
+  // Google from the menu
+  await acct.click();
+  const popupP = page.waitForEvent("popup");
+  await page.locator(".menu .menuitem", { hasText: "Google" }).click();
+  const popup = await popupP;
+  await popup.waitForLoadState();
+  await popup.getByText(/Add new account/i).click();
+  await popup.locator("#autogen-button").click().catch(() => {});
+  await popup.locator("#email-input").fill("sam.typer@example.com").catch(() => {});
+  await popup.locator("#display-name-input").fill("Sam Typer").catch(() => {});
+  await popup.getByText(/Sign in with Google\.com/i).click();
+  await expect(acct).toHaveText(/Sam/, { timeout: 15_000 });
+  await expect(acct.locator(".syncled")).toHaveClass(/ok/, { timeout: 15_000 });
+  await page.screenshot({ path: `${SHOTS}/web-graphite-topbar-signedin-1400.png`, clip: { x: 0, y: 0, width: 1400, height: 80 } });
+  await acct.click();
+  await expect(page.locator(".menu .menuitem").first()).toHaveText("sam.typer@example.com");
+  await expect(page.locator(".menu")).toContainText("All synced");
+  await page.screenshot({ path: `${SHOTS}/web-graphite-account-menu-signedin.png`, clip: { x: 500, y: 0, width: 900, height: 260 } });
+  await page.locator(".menu .menuitem", { hasText: "Sign out" }).click();
+  await expect(acct).toHaveText(/Sign in/);
+  // Sakura too
+  await page.evaluate(() => { const a = window.__app; a.prefs.theme = "Sakura"; a.prefs.accent = "#e8706a"; a.prefs.save(); a.applyTheme(); });
+  await page.screenshot({ path: `${SHOTS}/web-sakura-topbar-signedout-1400.png`, clip: { x: 0, y: 0, width: 1400, height: 80 } });
+});
