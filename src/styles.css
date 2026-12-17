@@ -389,3 +389,22 @@ code { font-family: var(--paper-font); font-size: 14px; color: var(--ink); }
   background: var(--paper); border: 1.5px solid var(--cap-edge); border-top: 0; border-left: 0; transform: rotate(45deg);
 }
 .bubble.below::after { bottom: auto; top: -7px; transform: rotate(-135deg); }
+
+/* ---------------------------------------------------------------- account, import, data (web only) */
+.silk { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--light); white-space: nowrap; }
+.silk.warn { color: var(--bad); }
+.titlerow { display: flex; align-items: center; gap: 10px; }
+.titlerow .syncled { width: 10px; height: 10px; }
+.iconkey { gap: 8px; }
+.keyicon { display: inline-flex; width: 16px; height: 16px; flex: none; }
+.account, .transfer { display: flex; flex-direction: column; gap: 12px; }
+.acctlcd .val, .importlcd .val { overflow: hidden; text-overflow: ellipsis; }
+.acctlcd .cell[data-key="who"] { flex: 2.2 1 0; }
+.orrow { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.orrow::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.acctmsg:empty { display: none; }
+.xfergrid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 28px; }
+.xfer { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.xfer + .xfer { border-left: 1px solid var(--rule); padding-left: 28px; }
+@media (max-width: 860px) { .xfergrid { grid-template-columns: 1fr; } .xfer + .xfer { border-left: 0; padding-left: 0; } }
+.xfer .btnrow { margin-top: 0; }

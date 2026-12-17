@@ -42,6 +42,36 @@ export function key(text, kind = "", onClick = null, attrs = {}) {
 
 export const kbd = (t) => h("span.kbd", t);
 
+// 16px key-legend icons: line icons are stroked like the nav icons, brand marks are filled
+const ICON = {
+  mail: ["s", '<rect x="1.5" y="3.5" width="13" height="9" rx="1.5"/><path d="M2 4.5l6 4.5 6-4.5"/>'],
+  sync: ["s", '<path d="M13.4 6.4A5.5 5.5 0 0 0 3.3 4.8M2.6 9.6a5.5 5.5 0 0 0 10.1 1.6"/><path d="M3 1.8v3.3h3.3M13 14.2v-3.3H9.7"/>'],
+  signout: ["s", '<path d="M6 2.5H3.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1H6M10.5 11l3-3-3-3M13.5 8H6"/>'],
+  db: ["s", '<ellipse cx="8" cy="3.8" rx="5" ry="2"/><path d="M3 3.8v8.4c0 1.1 2.2 2 5 2s5-.9 5-2V3.8M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>'],
+  download: ["s", '<path d="M8 2v8M4.5 6.5 8 10l3.5-3.5M2.5 13.5h11"/>'],
+  upload: ["s", '<path d="M8 10V2M4.5 5.5 8 2l3.5 3.5M2.5 13.5h11"/>'],
+  trash: ["s", '<path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4M6.8 6.5v4.5M9.2 6.5v4.5"/>'],
+  google: ["f", '<path transform="scale(.6667)" d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z"/>'],
+  github: ["f", '<path transform="scale(.6667)" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/>'],
+};
+
+export function icon(name) {
+  const [kind, body] = ICON[name];
+  const attrs = kind === "f" ? 'fill="currentColor" stroke="none"'
+    : 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+  return h("span.keyicon", { "aria-hidden": "true", html: `<svg viewBox="0 0 16 16" width="16" height="16" ${attrs}>${body}</svg>` });
+}
+
+/** A keycap with an icon legend in front of its text. */
+export function iconKey(name, text, kind = "", onClick = null, attrs = {}) {
+  const b = h(`button.key.iconkey${kind ? "." + kind : ""}`, { type: "button", ...attrs }, icon(name), h("span", text));
+  if (onClick) b.addEventListener("click", onClick);
+  return b;
+}
+
+/** Silk-screen label: small spaced capitals printed on the panel. */
+export const silk = (t, cls = "") => h(`span.silk${cls ? "." + cls : ""}`, t);
+
 // ---------------------------------------------------------------- LCD strip
 /** An LCD display strip: a row of read-outs, caption over a big value.
  *  cells: [[key, caption], ...]. inline: caption and value on one line. */

@@ -46,16 +46,18 @@ async function goto(page, name) {
 async function importDb(page, file) {
   await goto(page, "settings");
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Import from desktop app..." }).click();
+  await page.getByRole("button", { name: "Import tests.db..." }).click();
   await (await chooser).setFiles(file);
-  await expect(page.locator(".importmsg")).toContainText("in the file", { timeout: 30_000 });
-  return page.locator(".importmsg").textContent();
+  const lcd = page.locator(".importlcd");
+  await expect(lcd.locator('.cell[data-key="state"] .val')).toHaveText(/DONE|QUEUED/, { timeout: 30_000 });
+  const val = (k) => lcd.locator(`.cell[data-key="${k}"] .val`).textContent();
+  return `${await val("file")} in the file: ${await val("new")} new, ${await val("have")} already here`;
 }
 
 async function signIn(page, email) {
   await goto(page, "settings");
   await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Email me a sign-in link" }).click();
+  await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(page.locator(".account")).toContainText("Check");
   const res = await (await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/oobCodes`)).json();
   const code = res.oobCodes.filter((c) => c.email === email && c.requestType === "EMAIL_SIGNIN").pop();
@@ -199,7 +201,8 @@ test("JSON export and re-import round-trips", async ({ page }) => {
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "Import JSON..." }).click();
   await (await chooser).setFiles(file);
-  await expect(page.locator(".importmsg")).toContainText("0 new");
+  await expect(page.locator('.importlcd .cell[data-key="state"] .val')).toHaveText(/DONE|QUEUED/);
+  await expect(page.locator('.importlcd .cell[data-key="new"] .val')).toHaveText("0");
 });
 
 test("sign in, sync to Firestore, a second browser gets the same data", async ({ page, browser }) => {

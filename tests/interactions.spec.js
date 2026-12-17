@@ -375,3 +375,47 @@ test("account key in the top bar: sign in, synced light, sign out; fits at 900px
   await page.evaluate(() => { const a = window.__app; a.prefs.theme = "Sakura"; a.prefs.accent = "#e8706a"; a.prefs.save(); a.applyTheme(); });
   await page.screenshot({ path: `${SHOTS}/web-sakura-topbar-signedout-1400.png`, clip: { x: 0, y: 0, width: 1400, height: 80 } });
 });
+
+test("settings account / import / data cards: LCD read-outs, no stray text", async ({ page }) => {
+  await fetch(`http://127.0.0.1:9099/emulator/v1/projects/${PROJECT}/accounts`, { method: "DELETE" });
+  await openApp(page, { theme: "Aluminium", accent: "#b5853a" });
+  await goto(page, "settings");
+  const card = page.locator(".account");
+  await card.scrollIntoViewIfNeeded();
+  await expect(card.locator('.acctlcd .cell[data-key="state"] .val')).toHaveText("LOCAL ONLY");
+  await expect(card.locator('.acctlcd .cell[data-key="here"] .val')).toHaveText("32 tests");
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  await card.screenshot({ path: `${SHOTS}/web-aluminium-account-signedout.png` });
+  // import a desktop db: the LCD fills in
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: "Import tests.db..." }).click();
+  await (await chooser).setFiles(path.resolve("tests/fixtures/sample-desktop.db"));
+  await expect(page.locator('.importlcd .cell[data-key="state"] .val')).toHaveText(/DONE|QUEUED/, { timeout: 30_000 });
+  await expect(page.locator('.importlcd .cell[data-key="file"] .val')).toHaveText("32");
+  await page.locator(".transfer").screenshot({ path: `${SHOTS}/web-aluminium-import.png` });
+  // sign in with Google (emulator): LCD shows who, sync, last sync, tests
+  const popupP = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Sign in with Google" }).click();
+  const popup = await popupP;
+  await popup.waitForLoadState();
+  await popup.getByText(/Add new account/i).click();
+  await popup.locator("#autogen-button").click().catch(() => {});
+  await popup.locator("#email-input").fill("aluminium.user@example.com").catch(() => {});
+  await popup.locator("#display-name-input").fill("Alu User").catch(() => {});
+  await popup.getByText(/Sign in with Google\.com/i).click();
+  await expect(card.locator('.acctlcd .cell[data-key="sync"] .val')).toHaveText("ALL SYNCED", { timeout: 30_000 });
+  await expect(card.locator('.acctlcd .cell[data-key="who"] .val')).toHaveText("aluminium.user@example.com");
+  const n = await page.evaluate(() => window.__app.store.all().length);
+  await expect(card.locator('.acctlcd .cell[data-key="tests"] .val')).toHaveText(String(n));
+  expect(await card.innerText()).not.toMatch(/\bnull\b|\bundefined\b/);
+  await card.screenshot({ path: `${SHOTS}/web-aluminium-account-signedin.png` });
+  await page.evaluate(() => { const a = window.__app; a.prefs.theme = "Graphite"; a.prefs.accent = "#ff8a1f"; a.prefs.save(); a.applyTheme(); });
+  await card.screenshot({ path: `${SHOTS}/web-graphite-account-signedin.png` });
+  await page.locator(".card", { hasText: "Can't be undone" }).screenshot({ path: `${SHOTS}/web-graphite-data.png` });
+  await page.setViewportSize({ width: 900, height: 1000 });
+  await page.locator(".transfer").screenshot({ path: `${SHOTS}/web-graphite-import-900.png` });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(card.locator('.acctlcd .cell[data-key="state"] .val')).toHaveText("LOCAL ONLY");
+});

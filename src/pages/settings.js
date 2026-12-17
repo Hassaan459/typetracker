@@ -4,7 +4,7 @@ import {
   C, THEMES, DEFAULT_THEME, DEFAULT_SIZE, PRESET_COLORS, FONT_CANDIDATES, UI_FONT_CANDIDATES, BUNDLED_UI_FONT,
   BUNDLED_TYPE_FONT, OLD_TYPE_FONT, themeColors, readable, mix, rgbToHex, plural,
 } from "../core.js";
-import { h, key, Combo, confirmDialog } from "../ui.js";
+import { h, key, Combo, confirmDialog, LcdStrip, iconKey, silk } from "../ui.js";
 import { fitCanvas, paintCap, rrect, uiFont, textIn, onResize } from "../draw.js";
 
 const BUNDLED = new Set([BUNDLED_UI_FONT, BUNDLED_TYPE_FONT, OLD_TYPE_FONT]);
@@ -299,21 +299,26 @@ export class SettingsPage {
     this.jsonInput = h("input", { type: "file", accept: ".json,application/json", hidden: true });
     this.dbInput.addEventListener("change", () => this.importFile(this.dbInput, "db"));
     this.jsonInput.addEventListener("change", () => this.importFile(this.jsonInput, "json"));
-    this.importMsg = h("div.cardtitle.importmsg");
-    const transfer = h("div.card.panelcard",
+    this.importLcd = new LcdStrip([["file", "in the file"], ["new", "new"], ["have", "already here"], ["state", "status"]],
+      { value: 22, caption: 11, pad: [16, 8], cls: "importlcd" });
+    this.importLcd.el.hidden = true;
+    this.importMsg = h("div.cardtitle.importmsg", { "aria-live": "polite" });
+    const transfer = h("div.card.panelcard.transfer",
       h("div.paneltitle", "Import and export"),
-      h("div.cardtitle", h("span", "Bring in your tests from the desktop app: pick its database file, "),
-        h("code", "tests.db"), h("span", ". It is in "), h("code", "%APPDATA%\\TypeTracker"),
-        h("span", " (paste that into the file window's address bar). Importing the same file again adds nothing twice.")),
-      h("div.btnrow", key("Import from desktop app...", "", () => this.dbInput.click()),
-        key("Export as JSON", "", () => this.exportJson()),
-        key("Import JSON...", "", () => this.jsonInput.click()), this.dbInput, this.jsonInput),
-      this.importMsg);
+      h("div.xfergrid",
+        h("div.xfer", silk("From the desktop app"),
+          iconKey("db", "Import tests.db...", "", () => this.dbInput.click()),
+          h("div.cardtitle", "It's in ", h("code", "%APPDATA%\\TypeTracker"), ". Paste that into the file window's address bar.")),
+        h("div.xfer", silk("Backup"),
+          h("div.btnrow", iconKey("download", "Export as JSON", "", () => this.exportJson()),
+            iconKey("upload", "Import JSON...", "", () => this.jsonInput.click())),
+          h("div.cardtitle", "Importing the same file twice never adds anything twice."))),
+      this.importLcd.el, this.importMsg, this.dbInput, this.jsonInput);
 
     // --- data (fresh start)
-    this.wipeBtn = key("Delete all tests...", "danger", () => this.confirmWipe());
+    this.wipeBtn = iconKey("trash", "Delete all tests...", "danger", () => this.confirmWipe());
     const data = h("div.card.panelcard",
-      h("div.datarow", h("div.datatext", h("div.paneltitle", "Data"),
+      h("div.datarow", h("div.datatext", h("div.titlerow", h("div.paneltitle", "Data"), silk("Can't be undone", "warn")),
         h("div.cardtitle", "Delete every test and every keyboard stat to start completely fresh. Your name, theme and other settings are kept.")),
       this.wipeBtn));
 
@@ -402,47 +407,63 @@ export class SettingsPage {
 
   // ------------------------------------------------------------ account
   renderAccount() {
-    const s = this.app.cloud.status();
-    const kids = [h("div.paneltitle", "Account and sync")];
+    const cloud = this.app.cloud, s = cloud.status();
+    const n = this.app.store?.all().length ?? 0;
+    const led = (cls) => h(`span.syncled.${cls}`);
+    const head = (label, cls) => h("div.titlerow", h("div.paneltitle", "Account and sync"), h("div.grow"), silk(label), led(cls));
+    const lcd = (cells, vals) => {
+      const l = new LcdStrip(cells, { value: 22, caption: 11, pad: [16, 8], cls: "acctlcd" });
+      for (const [k, v] of Object.entries(vals)) l.set(k, v);
+      return l.el;
+    };
+    const kids = [];
     if (s.mode === "off") {
-      kids.push(h("div.cardtitle", "Cloud sync is not set up for this copy of the app, so your tests stay in this browser only."));
+      kids.push(head("Local only", "off"),
+        h("div.cardtitle", "Cloud sync is not set up for this copy of the app, so your tests stay in this browser only."));
     } else if (!s.user) {
-      const email = h("input.field", { type: "email", placeholder: "you@example.com", "aria-label": "Email address", autocomplete: "email" });
+      const msg = h("div.cardtitle.acctmsg", { "aria-live": "polite" });
+      this.accountMsg = msg;
+      const tryIt = (fn) => async () => { try { await fn(); } catch (e) { msg.textContent = cloud.explain(e); } };
+      const email = h("input.field", { type: "email", placeholder: "you@example.com", "aria-label": "Email address", autocomplete: "email",
+        value: this.emailInput?.value || "" });
       this.emailInput = email;
-      const send = key("Email me a sign-in link", "", async () => {
+      const send = iconKey("mail", "Email me a link", "", async () => {
         send.disabled = true;
         msg.textContent = "Sending...";
         try {
-          await this.app.cloud.sendEmailLink(email.value.trim());
+          await cloud.sendEmailLink(email.value.trim());
           msg.textContent = `Check ${email.value.trim()} for a sign-in link. Open it in this browser.`;
         } catch (e) {
-          msg.textContent = this.app.cloud.explain(e);
+          msg.textContent = cloud.explain(e);
         }
         send.disabled = false;
       });
       email.addEventListener("keydown", (e) => { if (e.key === "Enter") send.click(); });
-      const google = key("Sign in with Google", "", async () => {
-        try { await this.app.cloud.signInGoogle(); } catch (e) { msg.textContent = this.app.cloud.explain(e); }
-      });
-      const github = key("Sign in with GitHub", "", async () => {
-        try { await this.app.cloud.signInGithub(); } catch (e) { msg.textContent = this.app.cloud.explain(e); }
-      });
-      const msg = h("div.cardtitle");
-      this.accountMsg = msg;
-      kids.push(h("div.cardtitle", "Sign in to keep your tests in the cloud and use them on any computer. Without an account, everything stays in this browser."),
-        h("div.formrow", email, send), h("div.btnrow", google, github), msg);
-      if (s.pendingLink) kids.push(h("div.cardtitle", "Finishing sign-in..."));
+      kids.push(head(s.pendingLink ? "Signing in" : "Local only", s.pendingLink ? "busy" : "off"),
+        lcd([["state", "status"], ["here", "on this device"], ["cloud", "cloud copy"]],
+          { state: s.pendingLink ? "SIGNING IN" : "LOCAL ONLY", here: plural(n, "test"), cloud: "OFF" }),
+        h("div.cardtitle", "Sign in to keep your tests in the cloud and use them on any computer. Tests already in this browser move into your account."),
+        h("div.btnrow", iconKey("google", "Sign in with Google", "", tryIt(() => cloud.signInGoogle())),
+          iconKey("github", "Sign in with GitHub", "", tryIt(() => cloud.signInGithub()))),
+        h("div.orrow", silk("Or get a link by email")),
+        h("div.formrow", email, send), msg);
     } else {
-      const led = h(`span.syncled.${s.online ? (s.pending ? "busy" : "ok") : "off"}`);
-      const state = !s.online ? `Offline. ${plural(s.pending, "change")} waiting to sync.`
-        : s.pending ? `Syncing ${plural(s.pending, "change")}...`
-          : s.lastSync ? `Synced ${new Date(s.lastSync).toLocaleString()}` : "Synced";
-      kids.push(h("div.formrow", h("span.formlbl", "Signed in"), h("span.account-email", s.user.email || s.user.displayName || "account")),
-        h("div.formrow", h("span.formlbl", "Sync"), led, h("span.cardtitle", state)),
-        s.error ? h("div.cardtitle.err", s.error) : null,
-        h("div.btnrow", key("Sync now", "", () => this.app.cloud.syncNow()), key("Sign out", "", () => this.app.cloud.signOut())));
+      const st = !s.online ? ["Offline", "off", `${s.pending} WAITING`]
+        : s.pending ? ["Syncing", "busy", `SYNCING ${s.pending}`]
+          : s.error ? ["Problem", "err", "ERROR"] : ["Synced", "ok", "ALL SYNCED"];
+      const last = s.lastSync ? new Date(s.lastSync) : null;
+      const when = !last ? "—" : last.toDateString() === new Date().toDateString()
+        ? last.toTimeString().slice(0, 5) : last.toLocaleDateString(undefined, { day: "2-digit", month: "short" });
+      const who = s.user.email || s.user.displayName || "your account";
+      const kidsLcd = lcd([["who", "signed in as"], ["sync", "sync"], ["last", "last sync"], ["tests", "tests"]],
+        { who, sync: st[2], last: when, tests: String(n) });
+      kidsLcd.querySelector('[data-key="who"]').title = who;
+      kids.push(head(st[0], st[1]), kidsLcd,
+        s.error ? h("div.cardtitle.err", s.error) : "",
+        h("div.btnrow", iconKey("sync", "Sync now", "", () => cloud.syncNow(), s.online ? {} : { disabled: true }),
+          iconKey("signout", "Sign out", "", () => cloud.signOut())));
     }
-    this.account.replaceChildren(...kids);
+    this.account.replaceChildren(...kids.filter(Boolean));
   }
 
   focusAccount() {
@@ -464,19 +485,27 @@ export class SettingsPage {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    this.importMsg.textContent = "Reading...";
+    const lcd = this.importLcd;
+    lcd.el.hidden = false;
+    for (const k of ["file", "new", "have"]) lcd.set(k, "–");
+    lcd.set("state", "READING");
+    this.importMsg.textContent = file.name;
     try {
       const { readDesktopDb, readJson } = await import("../importer.js");
       const tests = kind === "db" ? await readDesktopDb(file) : await readJson(file);
-      const r = await this.app.cloud.importTests(tests, (done, total) => {
-        this.importMsg.textContent = `Saving... ${done} of ${total}`;
-      });
-      this.importMsg.textContent = `${plural(r.total, "test")} in the file: ${r.added} new, ${r.total - r.added} already here.`
+      lcd.set("file", String(tests.length));
+      const r = await this.app.cloud.importTests(tests, (done, total) => lcd.set("state", `SAVING ${done}/${total}`));
+      lcd.set("new", String(r.added));
+      lcd.set("have", String(r.total - r.added));
+      lcd.set("state", r.queued ? "QUEUED" : "DONE");
+      this.importMsg.textContent = `${file.name}: ${r.total} in the file, ${r.added} new, ${r.total - r.added} already here.`
         + (r.queued ? " They upload when you're signed in and online." : "");
       this.app.pages.test.reset();
       this.app.refreshAll();
+      this.renderAccount();
     } catch (e) {
       console.error(e);
+      lcd.set("state", "FAILED");
       this.importMsg.textContent = `Couldn't import that file: ${e.message || e}`;
     }
   }
