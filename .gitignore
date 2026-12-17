@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.log
+.firebase/
+dist-test/
+__pycache__/
+*.pyc
+screenshots/debug-*

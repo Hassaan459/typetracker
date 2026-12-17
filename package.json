@@ -1,0 +1,23 @@
+{
+  "name": "typetracker-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-typetracker",
+    "test": "firebase emulators:exec --only auth,firestore --project demo-typetracker \"playwright test\"",
+    "test:ui": "playwright test"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1",
+    "sql.js": "^1.17.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "firebase-tools": "^15.40.0",
+    "vite": "^8.4.4"
+  }
+}
